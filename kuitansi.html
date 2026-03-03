@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kuitansi Pembayaran - Data Akurat</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-dark: #1e293b;
+            --accent-green: #22c55e;
+            --text-light: #f8fafc;
+            --text-dim: #94a3b8;
+            --input-bg: #334155;
+            --primary-gradient: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: var(--bg-dark); 
+            color: var(--text-light);
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 10px; 
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .hidden { display: none !important; }
+
+        .panel {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card-dark);
+            padding: 24px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        h2, h3 { margin: 0; color: var(--accent-green); text-align: center; }
+
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 0.7rem; font-weight: 600; color: var(--text-dim); text-transform: uppercase; }
+        
+        .form-group input {
+            padding: 14px;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            background: var(--input-bg);
+            color: white;
+            outline: none;
+        }
+
+        .receipt-card { 
+            width: 100%;
+            max-width: 800px; 
+            background: #fff; 
+            padding: 25px; 
+            position: relative; 
+            color: #000;
+            font-family: 'Georgia', serif;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            margin-top: 10px;
+            border-radius: 4px;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        /* Background Siluet / Watermark - Layer Paling Bawah */
+        .receipt-bg-silhouette {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%; 
+            height: auto;
+            opacity: 0.08; 
+            z-index: -1; 
+            pointer-events: none;
+            object-fit: contain;
+        }
+
+        .header { text-align: center; border-bottom: 3px double #166534; margin-bottom: 15px; padding-bottom: 10px; position: relative; z-index: 2; }
+        .header h1 { margin: 0; color: #166534; font-size: 22px; text-transform: uppercase; }
+        .header p { margin: 4px 0; font-size: 10px; }
+
+        .row { display: flex; flex-direction: column; margin-bottom: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 5px; position: relative; z-index: 2; }
+        .label { font-weight: bold; font-style: italic; font-size: 12px; color: #444; }
+        .display-text { font-size: 22px; font-family: 'Dancing Script', cursive; color: #1e40af; min-height: 30px; }
+
+        .terbilang-box { background: rgba(241, 245, 249, 0.7); padding: 10px; border-left: 5px solid #166534; margin: 15px 0; font-size: 13px; font-style: italic; position: relative; z-index: 2; }
+
+        .controls { margin: 20px 0; display: flex; gap: 10px; width: 100%; max-width: 480px; }
+        .btn { padding: 15px; border-radius: 12px; border: none; cursor: pointer; font-weight: 700; transition: 0.2s; flex: 1; text-align: center; }
+        .btn-primary { background: var(--primary-gradient); color: white; }
+        .btn-secondary { background: var(--input-bg); color: white; }
+        .btn-chart { background: #8b5cf6; color: white; flex: none; width: 100%; }
+        
+        .chart-card { background: white; padding: 25px; border-radius: 20px; color: #000; width: 100%; max-width: 500px; margin-top: 20px; }
+        .summary-info { background: #ecfdf5; padding: 15px; border-radius: 12px; margin-top: 15px; border: 1px solid #10b981; }
+
+        /* Tanda Tangan Section */
+        .sig-section { display: grid; grid-template-columns: 1fr 1fr; margin-top: 20px; position: relative; z-index: 2; }
+        .sig-item { display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 2; }
+        .sig-display-area { 
+            height: 90px; 
+            width: 85%; 
+            border-bottom: 1px solid #000; 
+            margin-bottom: 5px; 
+            cursor: pointer; 
+            background: rgba(255,255,255,0.4);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 4px;
+        }
+        .sig-display-area img { max-height: 100%; max-width: 100%; pointer-events: none; z-index: 3; }
+        .sig-hint { position: absolute; font-size: 9px; color: #94a3b8; font-style: italic; }
+
+        .sig-name { font-weight: bold; font-size: 12px; text-transform: uppercase; }
+
+        /* Stempel Style */
+        .stamp-overlay {
+            position: absolute;
+            left: 50%;
+            top: -20px;
+            transform: translateX(-20%) rotate(-10deg);
+            opacity: 0.6;
+            width: 120px; 
+            height: auto;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .stamp-image { width: 100%; height: auto; filter: contrast(1.2) saturate(0.8); }
+
+        /* Modal Popup Tanda Tangan */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; color: #1e293b; }
+        .modal-header h4 { margin: 0; }
+        .pad-container {
+            width: 100%;
+            height: 250px;
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            position: relative;
+            touch-action: none;
+        }
+        .signature-canvas { width: 100%; height: 100%; cursor: crosshair; }
+        .modal-footer { display: flex; gap: 10px; width: 100%; }
+
+        .status-msg { position: fixed; top: 20px; right: 20px; padding: 15px 25px; border-radius: 10px; color: white; z-index: 1000; font-weight: bold; animation: slideIn 0.3s; }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+<div id="step-input" class="panel">
+    <h2>Input Kuitansi</h2>
+    <div class="form-group">
+        <label>Nama</label>
+        <input type="text" id="input-nama" list="daftar-nama" placeholder="Ketik nama...">
+        <datalist id="daftar-nama">
+            <option value="BPK. ABIDIN"><option value="KA ADE SANJAYA"><option value="KA AMIN"><option value="IBU ASMI"><option value="BPK. ATA"><option value="KA AYAT"><option value="IBU DARTI"><option value="DHUDU"><option value="KA DIAN"><option value="BU ETI"><option value="BPK. H. BURHANUDIN"><option value="KA H. MARWAJI"><option value="BPK. H. YOYO"><option value="IBU HAYATI"><option value="KA IBROHIM"><option value="KA IIM"><option value="KA IKA"><option value="BPK. IMAN SULAIMAN"><option value="KA JUMRI"><option value="BPK. KALIMI"><option value="IBU MURTAPIAH"><option value="UST. KOMARUDIN"><option value="KA M. YUSUF"><option value="TEH MIMIN"><option value="BPK. MUHAMMAD RIYAD"><option value="KA OKI"><option value="BPK. AGUS"><option value="BPK. ARI"><option value="KA RAHMAT"><option value="BPK. ROHANI"><option value="BPK. ROHMAT HIDAYATULOH"><option value="KA ROIS"><option value="BPK. RONI"><option value="KA ROSADI"><option value="TEH KOKOM"><option value="IBU RUKMINI"><option value="KA RUSLAN"><option value="BPK. SADELI"><option value="BPK. SAPEI"><option value="IBU SARMUNI"><option value="KA SUHERMAN"><option value="KA SUPIAN"><option value="BPK. SURNI"><option value="IBU RUMYATI"><option value="BPK. ANDRIYANSAH"><option value="BPK. UST. MUKHLIS"><option value="KA WAHYUDIN"><option value="KA BISRI"><option value="KA IYAN"><option value="KA UMAR">
+        </datalist>
+    </div>
+    <div class="form-group">
+        <label>Nominal (Rp)</label>
+        <input type="text" id="input-jumlah" placeholder="0" oninput="formatRupiahInput(this)">
+    </div>
+    <div class="form-group">
+        <label>Untuk</label>
+        <input type="text" id="input-keperluan" list="daftar-keperluan" placeholder="Infaq Bulanan / Zakat">
+        <datalist id="daftar-keperluan">
+            <option value="Pembayaran Iuran Tahunan">
+        </datalist>
+    </div>
+    <button class="btn btn-primary btn-chart" style="margin-bottom: 10px;" onclick="showReceipt()">TAMPILKAN KUITANSI</button>
+    <button class="btn btn-chart" onclick="goToFilter()">HISTORI DATA DRIVE</button>
+</div>
+
+<div id="step-filter" class="panel hidden">
+    <h3>Filter Histori</h3>
+    <p style="text-align:center; font-size:0.8rem">Menampilkan data untuk: <br><b id="filter-name" style="color:var(--accent-green)"></b></p>
+    <div class="form-group">
+        <label>Dari Tanggal</label>
+        <input type="date" id="date-start">
+    </div>
+    <div class="form-group">
+        <label>Sampai Tanggal</label>
+        <input type="date" id="date-end">
+    </div>
+    <button class="btn btn-primary btn-chart" style="margin-bottom: 10px;" onclick="loadDriveData()">AMBIL DATA DRIVE</button>
+    <button class="btn btn-secondary btn-chart" onclick="switchStep('step-input')">BATAL</button>
+</div>
+
+<div id="step-chart" class="hidden chart-card">
+    <h3 id="chart-title" style="color:#1e293b; font-size:0.9rem; margin-bottom:15px">Histori Pembayaran</h3>
+    <div id="loading-info" style="text-align:center; padding:20px; font-weight:bold; color:#16a34a">Sinkronisasi Data...</div>
+    <div style="height: 250px;"><canvas id="mainChart"></canvas></div>
+    <div class="summary-info" id="chart-summary">
+        <div style="font-size: 0.7rem; color: #475569;">TOTAL TERKUMPUL (DARI DRIVE):</div>
+        <div id="sum-total" style="font-size: 1.4rem; font-weight: 800; color: #065f46;">Rp 0</div>
+    </div>
+    <button class="btn btn-secondary btn-chart" style="margin-top:15px; color:#000" onclick="switchStep('step-filter')">KEMBALI KE FILTER</button>
+</div>
+
+<div id="step-receipt" class="hidden">
+    <div class="receipt-card" id="capture-area">
+        <!-- Background Siluet - Layer Paling Bawah -->
+        <img src="https://i.postimg.cc/43hfqJCm/siluet-masjid-removebg-preview.png" class="receipt-bg-silhouette" alt="Siluet Background" crossorigin="anonymous">
+        
+        <div class="header">
+            <h1>Kuitansi Pembayaran</h1>
+            <p>Kp. Nengger, Panyaungan Jaya, Ciomas, Kabupaten Serang</p>
+        </div>
+        <div style="text-align:right; font-size:11px; font-weight:bold; position: relative; z-index: 2;">Tanggal: <span id="view-date" style="font-family:'Dancing Script'"></span></div>
+        <div class="row"><span class="label">Diterima Dari:</span><span class="display-text" id="view-nama"></span></div>
+        <div class="row"><span class="label">Sejumlah:</span><span class="display-text" style="color:#15803d; font-weight:bold">Rp. <span id="view-jumlah"></span></span></div>
+        <div class="row"><span class="label">Untuk:</span><span class="display-text" id="view-keperluan"></span></div>
+        <div class="terbilang-box">Terbilang: <span id="view-terbilang"></span></div>
+        
+        <div class="sig-section">
+            <div class="stamp-overlay">
+                <img id="stamp-img" src="https://i.postimg.cc/0Qffs1mC/stempel-dkm.png" 
+                     class="stamp-image" 
+                     alt="Stempel Lunas"
+                     crossorigin="anonymous"
+                     onerror="this.style.display='none'">
+            </div>
+
+            <div class="sig-item">
+                <span style="font-size:10px">Pembayar</span>
+                <div class="sig-display-area" onclick="openSignatureModal('pembayar')">
+                    <span class="sig-hint no-print">Klik untuk TTD</span>
+                    <img id="display-pembayar" src="" class="hidden">
+                </div>
+                <div id="sig-name-pembayar" class="sig-name"></div>
+            </div>
+            
+            <div class="sig-item">
+                <span style="font-size:10px">Penerima</span>
+                <div class="sig-display-area" onclick="openSignatureModal('penerima')">
+                    <span class="sig-hint no-print">Klik untuk TTD</span>
+                    <img id="display-penerima" src="" class="hidden">
+                </div>
+                <div class="sig-name">YUNIAN TRI RUSANDI</div>
+            </div>
+        </div>
+    </div>
+    <div class="controls">
+        <button class="btn btn-secondary" onclick="switchStep('step-input')">EDIT DATA</button>
+        <button class="btn btn-primary" id="btn-save-img" onclick="saveAndDownload()">SIMPAN & DOWNLOAD</button>
+    </div>
+</div>
+
+<!-- Modal Popup Tanda Tangan -->
+<div id="sig-modal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h4 id="modal-title">Tanda Tangan</h4>
+            <button onclick="closeModal()" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+        </div>
+        <div class="pad-container">
+            <canvas id="modal-canvas" class="signature-canvas"></canvas>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" style="color:#000" onclick="clearModalCanvas()">HAPUS</button>
+            <button class="btn btn-primary" onclick="saveSignature()">OK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwLQCnuMjAzVAPIzxyUSdv1RE8lP0oISoqOj8T_PdHEVJePCKJlfDcY_wN1r-P9E41buw/exec";
+    let chartInstance = null;
+    let activeSigRole = null;
+    let isDrawing = false;
+    let modalCtx = null;
+    let modalCanvas = null;
+
+    function formatRupiahInput(el) {
+        let val = el.value.replace(/\D/g, "");
+        el.value = val ? new Intl.NumberFormat('id-ID').format(val) : "";
+    }
+
+    function switchStep(id) {
+        document.querySelectorAll('body > div:not(.modal)').forEach(div => div.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function openSignatureModal(role) {
+        activeSigRole = role;
+        const modal = document.getElementById('sig-modal');
+        modalCanvas = document.getElementById('modal-canvas');
+        modalCtx = modalCanvas.getContext('2d');
+        
+        document.getElementById('modal-title').innerText = "Tanda Tangan " + (role === 'pembayar' ? "Pembayar" : "Penerima");
+        modal.classList.remove('hidden');
+        
+        const rect = modalCanvas.parentElement.getBoundingClientRect();
+        modalCanvas.width = rect.width;
+        modalCanvas.height = rect.height;
+        
+        modalCtx.strokeStyle = "#1e40af"; 
+        modalCtx.lineWidth = 3;
+        modalCtx.lineCap = "round";
+        
+        const start = (e) => {
+            isDrawing = true;
+            modalCtx.beginPath();
+            const pos = getMousePos(e);
+            modalCtx.moveTo(pos.x, pos.y);
+            e.preventDefault();
+        };
+        const move = (e) => {
+            if(!isDrawing) return;
+            const pos = getMousePos(e);
+            modalCtx.lineTo(pos.x, pos.y);
+            modalCtx.stroke();
+            e.preventDefault();
+        };
+        const end = () => isDrawing = false;
+
+        modalCanvas.onmousedown = start;
+        modalCanvas.onmousemove = move;
+        window.onmouseup = end;
+
+        modalCanvas.ontouchstart = start;
+        modalCanvas.ontouchmove = move;
+        modalCanvas.ontouchend = end;
+    }
+
+    function getMousePos(e) {
+        const rect = modalCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    function closeModal() {
+        document.getElementById('sig-modal').classList.add('hidden');
+        isDrawing = false;
+    }
+
+    function clearModalCanvas() {
+        modalCtx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+    }
+
+    function saveSignature() {
+        const dataUrl = modalCanvas.toDataURL();
+        const displayImg = document.getElementById('display-' + activeSigRole);
+        const parent = displayImg.parentElement;
+        
+        displayImg.src = dataUrl;
+        displayImg.classList.remove('hidden');
+        parent.querySelector('.sig-hint').classList.add('hidden');
+        
+        closeModal();
+    }
+
+    function showReceipt() {
+        const n = document.getElementById('input-nama').value;
+        const j = document.getElementById('input-jumlah').value;
+        if(!n || !j) return alert("Mohon lengkapi Nama dan Nominal");
+        
+        const today = new Date();
+        document.getElementById('view-date').innerText = `${today.getDate()}/${today.getMonth()+1}/${today.getFullYear()}`;
+        document.getElementById('view-nama').innerText = n;
+        document.getElementById('sig-name-pembayar').innerText = n.toUpperCase();
+        document.getElementById('view-jumlah').innerText = j;
+        document.getElementById('view-keperluan').innerText = document.getElementById('input-keperluan').value || "-";
+        
+        const cleanNum = parseInt(j.replace(/\D/g, ""));
+        document.getElementById('view-terbilang').innerText = toTitleCase(terbilang(cleanNum)) + " Rupiah";
+        
+        document.getElementById('display-pembayar').classList.add('hidden');
+        document.getElementById('display-penerima').classList.add('hidden');
+        document.querySelectorAll('.sig-hint').forEach(el => el.classList.remove('hidden'));
+        
+        switchStep('step-receipt');
+    }
+
+    function toTitleCase(str) {
+        return str.toLowerCase().split(' ').map(function(word) {
+            return (word.charAt(0).toUpperCase() + word.slice(1));
+        }).join(' ');
+    }
+
+    async function saveAndDownload() {
+        const btn = document.getElementById('btn-save-img');
+        const originalText = btn.innerText;
+        btn.innerText = "MENYIMPAN...";
+        btn.disabled = true;
+
+        const data = {
+            tanggal: document.getElementById('view-date').innerText,
+            nama: document.getElementById('view-nama').innerText,
+            jumlah: document.getElementById('view-jumlah').innerText,
+            keperluan: document.getElementById('view-keperluan').innerText,
+            terbilang: document.getElementById('view-terbilang').innerText
+        };
+
+        try {
+            await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', cache: 'no-cache', body: JSON.stringify(data) });
+            notify("Data Berhasil Dicatat!");
+            downloadKuitansi();
+        } catch (e) {
+            notify("Gagal Simpan ke Drive", "error");
+            downloadKuitansi();
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    }
+
+    function downloadKuitansi() {
+        document.querySelectorAll('.no-print').forEach(el => el.style.opacity = '0');
+        
+        html2canvas(document.getElementById('capture-area'), {
+            scale: 3,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: "#ffffff"
+        }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `Kuitansi_${document.getElementById('view-nama').innerText}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.9);
+            link.click();
+            document.querySelectorAll('.no-print').forEach(el => el.style.opacity = '1');
+        });
+    }
+
+    function notify(msg, type='success') {
+        const div = document.createElement('div');
+        div.className = 'status-msg';
+        div.style.background = type === 'success' ? '#10b981' : '#ef4444';
+        div.innerText = msg;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 3000);
+    }
+
+    function terbilang(n) {
+        const b = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+        if (n < 12) return b[n];
+        if (n < 20) return terbilang(n - 10) + " belas";
+        if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh " + terbilang(n % 10);
+        if (n < 200) return "seratus " + terbilang(n - 100);
+        if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus " + terbilang(n % 100);
+        if (n < 2000) return "seribu " + terbilang(n - 1000);
+        if (n < 1000000) return terbilang(Math.floor(n / 1000)) + " ribu " + terbilang(n % 1000);
+        return "";
+    }
+
+    function goToFilter() {
+        const n = document.getElementById('input-nama').value;
+        if(!n) return alert("Pilih atau ketik Nama Jemaah terlebih dahulu.");
+        document.getElementById('filter-name').innerText = n;
+        const now = new Date();
+        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+        const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+        document.getElementById('date-start').value = firstDay;
+        document.getElementById('date-end').value = lastDay;
+        switchStep('step-filter');
+    }
+
+    async function loadDriveData() {
+        const targetNama = document.getElementById('input-nama').value.trim().toUpperCase();
+        const start = document.getElementById('date-start').value;
+        const end = document.getElementById('date-end').value;
+        switchStep('step-chart');
+        const loading = document.getElementById('loading-info');
+        loading.classList.remove('hidden');
+        try {
+            const response = await fetch(`${SCRIPT_URL}?action=getData`);
+            const allData = await response.json();
+            let filteredHistory = [];
+            let grandTotal = 0;
+            allData.forEach(row => {
+                const rowNama = (row.nama || "").toString().trim().toUpperCase();
+                let rowNominal = row.jumlah ? row.jumlah.toString().replace(/[^0-9]/g, "") : "0";
+                const nominalInt = parseInt(rowNominal) || 0;
+                let rowDate;
+                if(row.tanggal && row.tanggal.includes('/')) {
+                    const parts = row.tanggal.split('/');
+                    rowDate = new Date(parts[2], parts[1]-1, parts[0]);
+                } else { rowDate = new Date(row.tanggal); }
+                if(rowNama === targetNama && rowDate >= new Date(start) && rowDate <= new Date(end)) {
+                    grandTotal += nominalInt;
+                    filteredHistory.push({ tgl: rowDate.toLocaleDateString('id-ID', {day:'2-digit', month:'short'}), val: nominalInt, rawDate: rowDate });
+                }
+            });
+            filteredHistory.sort((a,b) => a.rawDate - b.rawDate);
+            if(filteredHistory.length === 0) { loading.innerText = "Data Kosong."; return; }
+            loading.classList.add('hidden');
+            document.getElementById('sum-total').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(grandTotal);
+            renderChart(filteredHistory);
+        } catch (error) { loading.innerHTML = `<span style="color:#ef4444">Gagal memuat data.</span>`; }
+    }
+
+    function renderChart(dataArr) {
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        if(chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: dataArr.map(d => d.tgl),
+                datasets: [{ data: dataArr.map(d => d.val), backgroundColor: '#10b981', borderRadius: 8 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { callback: (v) => 'Rp ' + v.toLocaleString('id-ID') } } }
+            }
+        });
+    }
+</script>
+</body>
+</html>
